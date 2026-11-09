@@ -3,6 +3,7 @@
 #include "../include/VehicleController.h"
 #include "../include/Config.h"
 #include "../include/Logger.h"
+#include <ArduinoJson.h>
 
 BLEManager BLE;
 
@@ -56,34 +57,8 @@ class CommandCallbacks : public NimBLECharacteristicCallbacks
 
         //------------------------------------------------
 
-        if(cmd == "LOCK")
-        {
-            Vehicle.lock();
-        }
-        else if(cmd == "UNLOCK")
-        {
-            Vehicle.unlock();
-        }
-        else if(cmd == "IGNITION_ON")
-        {
-            Vehicle.ignitionOn();
-        }
-        else if(cmd == "IGNITION_OFF")
-        {
-            Vehicle.ignitionOff();
-        }
-        else if(cmd == "START_ENGINE")
-        {
-            Vehicle.startEngine();
-        }
-        else if(cmd == "HEADLIGHT_ON")
-        {
-            Vehicle.headlights(true);
-        }
-        else if(cmd == "HEADLIGHT_OFF")
-        {
-            Vehicle.headlights(false);
-        }
+        if(!Vehicle.execute(cmd))
+            Log.info("[BLE] Command rejected: " + cmd);
 
         BLE.notifyStatus();
     }
@@ -100,6 +75,7 @@ void BLEManager::begin()
     NimBLEDevice::init(DEVICE_NAME);
 
     NimBLEDevice::setPower(ESP_PWR_LVL_P9);
+    NimBLEDevice::setMTU(247);
 
     server = NimBLEDevice::createServer();
 
@@ -163,7 +139,12 @@ void BLEManager::begin()
 
 void BLEManager::update()
 {
-    // Reserved for future connection monitoring
+    const unsigned long now = millis();
+    if (connected() && now - lastStatus >= 1000)
+    {
+        lastStatus = now;
+        notifyStatus();
+    }
 }
 
 //======================================================
@@ -180,11 +161,38 @@ void BLEManager::notifyStatus()
     if(statusChar == nullptr)
         return;
 
-    String json = Vehicle.json();
+    String json = Vehicle.jsonCompact();
 
     statusChar->setValue(json.c_str());
 
     statusChar->notify();
 
     Log.info("[BLE] TX : " + json);
+
+    JsonDocument sensors;
+    const DeserializationError error = deserializeJson(sensors, Vehicle.sensorJsonCompact());
+    if (error)
+    {
+        Log.error(String("[BLE] Sensor status serialization failed: ") + error.c_str());
+        return;
+    }
+    const char* const groups[][4] = {
+        {"battery", "batteryValid", "temp", "intakeValid"},
+        {"water_temp", "waterPumpValid", "waterPumpCalibrated", nullptr},
+        {"oilPressure", "oilPressureValid", nullptr, nullptr},
+        {"coolantReference", "coolantReferenceValid", nullptr, nullptr}
+    };
+    for (const auto& group : groups)
+    {
+        JsonDocument frame;
+        for (const char* key : group)
+        {
+            if (key != nullptr)
+                frame[key].set(sensors[key]);
+        }
+        String sensorJson;
+        serializeJson(frame, sensorJson);
+        statusChar->setValue(sensorJson.c_str());
+        statusChar->notify();
+    }
 }

@@ -46,6 +46,13 @@ public:
 
     String json();
 
+    // Short payload that fits a single BLE notification.
+    String jsonCompact();
+    String sensorJsonCompact();
+
+    // Shared command handler for BLE and WiFi. Returns false if unknown/rejected.
+    bool execute(String command);
+
 private:
 
     VehicleState vehicle;

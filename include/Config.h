@@ -69,16 +69,33 @@ Framework : PlatformIO
 #define PIN_TILT_SDA           6
 #define PIN_TILT_SCL           7
 #define PIN_COOLANT_TEMP       10  // Reserved for waterproof DS18B20 probe
+#define PIN_CABIN_TEMP         11  // Planned Keyestudio DS18B20 module
 
 #define MMA8452Q_ADDRESS_LOW   0x1C
 #define MMA8452Q_ADDRESS_HIGH  0x1D
+
+constexpr uint8_t ADS1115_ADDRESS = 0x48;
+constexpr uint8_t ADS1115_CH_INTAKE = 0;
+constexpr uint8_t ADS1115_CH_WATERPUMP = 1;
+constexpr uint8_t ADS1115_CH_OIL_PRESSURE = 2;
+constexpr float ADS_SUPPLY_V = 3.3f;
+constexpr float NTC_PULLUP_OHMS = 10000.0f;
+constexpr float BATTERY_DIVIDER_TOP_OHMS = 100000.0f;
+constexpr float BATTERY_DIVIDER_BOTTOM_OHMS = 22000.0f;
+constexpr float OIL_DIVIDER_TOP_OHMS = 10000.0f;
+constexpr float OIL_DIVIDER_BOTTOM_OHMS = 20000.0f;
+constexpr float OIL_SENDER_MIN_V = 0.5f;
+constexpr float OIL_SENDER_MAX_V = 4.5f;
+constexpr float OIL_PRESSURE_FULL_SCALE_PSI = 150.0f;
+constexpr bool WATERPUMP_NTC_CALIBRATED = false;
 
 //----------------------------------------------------------
 // RGB
 //----------------------------------------------------------
 
-#define RGB_LED_COUNT          12
-#define RGB_DEFAULT_BRIGHTNESS 120
+#define RGB_LED_COUNT          120
+#define RGB_DEFAULT_BRIGHTNESS 40
+#define RGB_MAX_BRIGHTNESS     80
 
 //----------------------------------------------------------
 // Relay Timing

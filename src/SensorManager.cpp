@@ -1,6 +1,7 @@
 #include "../include/SensorManager.h"
 
 #include <Arduino.h>
+#include <Preferences.h>
 #include <Wire.h>
 #include <math.h>
 
@@ -16,6 +17,12 @@ namespace
     constexpr uint8_t MMA8452Q_XYZ_DATA_CFG = 0x0E;
     constexpr uint8_t MMA8452Q_CTRL_REG1 = 0x2A;
     constexpr uint8_t MMA8452Q_EXPECTED_ID = 0x2A;
+
+    struct TiltOffsets
+    {
+        float pitch;
+        float roll;
+    };
 }
 
 SensorManager Sensors;
@@ -47,7 +54,86 @@ void SensorManager::begin()
     writeRegister(MMA8452Q_CTRL_REG1, 0x11);
     lastUpdate = millis();
 
+    Preferences prefs;
+    if (prefs.begin("tilt", true))
+    {
+        TiltOffsets saved{};
+        if (prefs.getBytesLength("offsets") == sizeof(saved) &&
+            prefs.getBytes("offsets", &saved, sizeof(saved)) == sizeof(saved))
+        {
+            pitchOffset = saved.pitch;
+            rollOffset = saved.roll;
+        }
+        prefs.end();
+    }
+    else
+    {
+        Log.warning("[SENSOR] Could not load saved tilt calibration");
+    }
+
     Log.info(String("[SENSOR] MMA8452Q ready at 0x") + String(sensorAddress, HEX));
+}
+
+bool SensorManager::calibrate()
+{
+    if (!sensorAvailable)
+    {
+        lastCalibrationStatus = "sensor_unavailable";
+        Log.warning("[SENSOR] Tilt calibration failed: MMA8452Q unavailable");
+        return false;
+    }
+
+    float sumPitch = 0.0f;
+    float sumRoll = 0.0f;
+    uint8_t samples = 0;
+    for (uint8_t i = 0; i < 16; ++i)
+    {
+        float x, y, z;
+        if (readAcceleration(x, y, z))
+        {
+            sumPitch += atan2f(x, sqrtf(y * y + z * z)) * 57.2957795f;
+            sumRoll += atan2f(y, sqrtf(x * x + z * z)) * 57.2957795f;
+            ++samples;
+        }
+        delay(10);
+    }
+    if (samples < 8)
+    {
+        lastCalibrationStatus = "sampling_failed";
+        Log.warning("[SENSOR] Tilt calibration failed: too few samples");
+        return false;
+    }
+
+    const TiltOffsets offsets{sumPitch / samples, sumRoll / samples};
+    Preferences prefs;
+    if (!prefs.begin("tilt", false))
+    {
+        lastCalibrationStatus = "save_failed";
+        Log.error("[SENSOR] Tilt calibration failed: preferences unavailable");
+        return false;
+    }
+    const bool saved = prefs.putBytes("offsets", &offsets, sizeof(offsets)) == sizeof(offsets);
+    prefs.end();
+    if (!saved)
+    {
+        lastCalibrationStatus = "save_failed";
+        Log.error("[SENSOR] Tilt calibration failed: could not save offsets");
+        return false;
+    }
+
+    pitchOffset = offsets.pitch;
+    rollOffset = offsets.roll;
+    Vehicle.state().pitch = 0.0f;
+    Vehicle.state().roll = 0.0f;
+    previousPitch = 0.0f;
+    previousRoll = 0.0f;
+    previousMagnitude = 1.0f;
+    Vehicle.state().tiltDetected = false;
+    Vehicle.state().tamperDetected = false;
+    lastCalibrationStatus = "ok";
+    Log.info(String("[SENSOR] Tilt calibrated, offsets pitch=") +
+             String(pitchOffset, 2) + " roll=" + String(rollOffset, 2));
+    return true;
 }
 
 void SensorManager::update()
@@ -62,8 +148,8 @@ void SensorManager::update()
     const float z = Vehicle.state().accelZ;
     const float magnitude = sqrtf(x * x + y * y + z * z);
 
-    Vehicle.state().pitch = atan2f(x, sqrtf(y * y + z * z)) * 57.2957795f;
-    Vehicle.state().roll = atan2f(y, sqrtf(x * x + z * z)) * 57.2957795f;
+    Vehicle.state().pitch = atan2f(x, sqrtf(y * y + z * z)) * 57.2957795f - pitchOffset;
+    Vehicle.state().roll = atan2f(y, sqrtf(x * x + z * z)) * 57.2957795f - rollOffset;
 
     Vehicle.state().motionDetected =
         fabsf(magnitude - previousMagnitude) >= TILT_MOTION_DELTA_G ||
@@ -107,6 +193,7 @@ void SensorManager::selectMode()
 
 bool SensorManager::available() const { return sensorAvailable; }
 SensorMode SensorManager::mode() const { return currentMode; }
+const char* SensorManager::calibrationStatus() const { return lastCalibrationStatus; }
 
 bool SensorManager::readRegister(uint8_t reg, uint8_t& value)
 {

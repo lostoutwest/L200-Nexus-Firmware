@@ -2,6 +2,7 @@
 #include "../include/VehicleController.h"
 #include "../include/VehicleState.h"
 #include "../include/SensorManager.h"
+#include "../include/AnalogManager.h"
 #include "../include/Logger.h"
 #include "../include/Config.h"
 #include <ArduinoJson.h>
@@ -37,9 +38,6 @@ String statusJson() {
     doc["firmware"]     = FW_VERSION;
     doc["hardware"]     = HW_REVISION;
     doc["locked"]       = state.locked;
-    doc["battery"]      = state.batteryVoltage;
-    doc["water_temp"]   = state.coolantTemperature;
-    doc["temp"]         = state.coolantTemperature;
     doc["engine"]       = state.engineRunning;
     doc["ignition"]     = state.ignition;
     doc["headlights"]   = state.headlights;
@@ -48,6 +46,8 @@ String statusJson() {
     doc["tiltRoll"]     = state.roll;
     doc["tiltValid"]    = tiltValid;
     doc["tiltStatus"]   = tiltStatus;
+    doc["tiltCalibrationStatus"] = Sensors.calibrationStatus();
+    Analog.appendJson(doc, true);
 
     String output;
     serializeJson(doc, output);
@@ -112,7 +112,7 @@ void handleApiCommand() {
     command.trim();
     command.toUpperCase();
 
-    const bool ok = handleCommand(command);
+    const bool ok = Vehicle.execute(command);
     if (!ok) {
         server.send(400, "application/json", "{\"ok\":false,\"msg\":\"unknown or rejected command\"}");
         return;

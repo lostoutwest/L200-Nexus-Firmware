@@ -6,7 +6,7 @@ RGBManager Lighting;
 
 void RGBManager::begin()
 {
-    FastLED.addLeds<SM16703, PIN_RGB, RGB>(leds, RGB_LED_COUNT);
+    FastLED.addLeds<WS2812B, PIN_RGB, GRB>(leds, RGB_LED_COUNT);
     FastLED.setBrightness(currentBrightness);
     FastLED.clear();
     FastLED.show();
@@ -16,20 +16,66 @@ void RGBManager::begin()
 
 void RGBManager::setScene(RGBScene scene)
 {
-    if (currentScene == scene) return;
+    if (currentScene == scene && !manualMode) return;
 
+    manualMode = false;
     currentScene = scene;
     animationPhase = 0.0f; // Reset animation when scene changes
 }
 
+void RGBManager::setAuto()
+{
+    manualMode = false;
+    animationPhase = 0.0f;
+}
+
+void RGBManager::setOff()
+{
+    manualColor = CRGB::Black;
+    manualEffect = "solid";
+    manualMode = true;
+}
+
+void RGBManager::setColor(uint8_t red, uint8_t green, uint8_t blue)
+{
+    manualColor = CRGB(red, green, blue);
+    manualEffect = "solid";
+    manualMode = true;
+}
+
+bool RGBManager::setEffect(const String& effect)
+{
+    String normalized = effect;
+    normalized.toLowerCase();
+    if (normalized != "solid" && normalized != "breathe" &&
+        normalized != "pulse" && normalized != "chase")
+        return false;
+
+    manualEffect = normalized;
+    manualMode = true;
+    animationPhase = 0.0f;
+    return true;
+}
+
+void RGBManager::setSpeed(uint8_t speed)
+{
+    manualSpeed = constrain(speed, 1, 10);
+    manualMode = true;
+}
+
 void RGBManager::setBrightness(uint8_t brightness)
 {
-    currentBrightness = brightness;
+    currentBrightness = brightness > RGB_MAX_BRIGHTNESS ? RGB_MAX_BRIGHTNESS : brightness;
     FastLED.setBrightness(currentBrightness);
 }
 
 void RGBManager::update()
 {
+    const unsigned long now = millis();
+    if (now - lastShow < RGB_UPDATE_MS)
+        return;
+    lastShow = now;
+
     handleAnimation();
     updateHeartbeat();
     FastLED.show();
@@ -41,6 +87,29 @@ void RGBManager::handleAnimation()
     float delta = (now - lastUpdate) / 1000.0f;
     lastUpdate = now;
     animationPhase += delta;
+
+    if (manualMode)
+    {
+        if (manualEffect == "solid")
+        {
+            fill_solid(leds, RGB_LED_COUNT, manualColor);
+            FastLED.setBrightness(currentBrightness);
+        }
+        else if (manualEffect == "breathe")
+        {
+            breathe(manualColor, manualSpeed / 5.0f);
+        }
+        else if (manualEffect == "pulse")
+        {
+            pulse(manualColor, manualSpeed / 5.0f);
+        }
+        else if (manualEffect == "chase")
+        {
+            chase(manualColor, manualSpeed / 5.0f);
+            FastLED.setBrightness(currentBrightness);
+        }
+        return;
+    }
 
     switch (currentScene)
     {

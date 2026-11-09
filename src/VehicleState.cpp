@@ -19,9 +19,17 @@ void VehicleState::reset()
 
     batteryVoltage = 0.0f;
 
+    batteryVoltageValid = false;
+
     coolantTemperature = 0.0f;
 
     oilPressure = 0.0f;
+
+    intakeCoolant = SensorReading{};
+    waterPumpCoolant = SensorReading{};
+    oilPressureSensor = SensorReading{};
+    coolantReference = SensorReading{};
+    adsPresent = false;
 
     rpm = 0;
 

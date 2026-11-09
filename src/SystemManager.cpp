@@ -10,6 +10,7 @@
 #include "../include/OTAManager.h"
 #include "../include/SecurityManager.h"
 #include "../include/SensorManager.h"
+#include "../include/AnalogManager.h"
 
 SystemManager System;
 
@@ -27,6 +28,7 @@ void SystemManager::begin()
     Vehicle.begin();
     Relays.begin();
     Sensors.begin();
+    Analog.begin();
 
     BLE.begin();
     WiFiInterface.begin();
@@ -46,6 +48,7 @@ void SystemManager::update()
 
     Vehicle.update();
     Sensors.update();
+    Analog.update();
     Lighting.update();
     Relays.update();
     BLE.update();
