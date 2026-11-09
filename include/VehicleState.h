@@ -9,6 +9,13 @@ struct Diagnostics
     uint8_t faultCount = 0;
 };
 
+struct SensorReading
+{
+    float value = 0.0f;
+    bool valid = false;
+    uint8_t status = 1;
+};
+
 class VehicleState
 {
 public:
@@ -23,8 +30,14 @@ public:
     bool horn = false;
 
     float batteryVoltage = 0.0f;
+    bool batteryVoltageValid = false;
     float coolantTemperature = 0.0f;
     float oilPressure = 0.0f;
+    SensorReading intakeCoolant;
+    SensorReading waterPumpCoolant;
+    SensorReading oilPressureSensor;
+    SensorReading coolantReference;
+    bool adsPresent = false;
     uint16_t rpm = 0;
     float ambientLight = 0.0f;
     bool motionDetected = false;

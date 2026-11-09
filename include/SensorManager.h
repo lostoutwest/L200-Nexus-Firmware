@@ -17,6 +17,8 @@ public:
 
     bool available() const;
     SensorMode mode() const;
+    const char* calibrationStatus() const;
+    bool calibrate();
 
 private:
     bool readRegister(uint8_t reg, uint8_t& value);
@@ -30,6 +32,9 @@ private:
     float previousMagnitude = 1.0f;
     float previousPitch = 0.0f;
     float previousRoll = 0.0f;
+    float pitchOffset = 0.0f;
+    float rollOffset = 0.0f;
+    const char* lastCalibrationStatus = "not_attempted";
     unsigned long lastUpdate = 0;
 };
 

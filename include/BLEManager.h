@@ -26,6 +26,7 @@ private:
     NimBLECharacteristic* statusChar = nullptr;
 
     bool clientConnected = false;
+    unsigned long lastStatus = 0;
 };
 
 extern BLEManager BLE;
