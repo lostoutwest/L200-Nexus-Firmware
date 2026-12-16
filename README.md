@@ -6,42 +6,13 @@ The goal of this project is to provide a modern Bluetooth LE vehicle controller 
 
 ---
 
-## Features
+## Current implementation status
 
-### Bluetooth Low Energy (BLE)
+This firmware targets NodeMCU-32S. See [safety and protocol 2](docs/SECURITY.md) before building or installing. The app's C6/ADS1115 profile is a different controller target.
 
-- Stable BLE advertising
-- Custom GATT service
-- Vehicle command interface
-- Live vehicle status notifications
+Implemented in this candidate: authenticated/bonded BLE writes, HMAC commands with shared one-use challenge over BLE and HTTP, per-device NVS credentials, queued BLE dispatch, STOP_ENGINE, periodic status, early relay output preload, pulse exclusion and starter cancellation/timeout. Remote starting is disabled until installer-verified hardware interlocks and engine sensing are configured.
 
-### Vehicle Control
-
-- Lock
-- Unlock
-- Ignition On / Off
-- Engine Start
-- Headlights
-
-### RGB Status System
-
-- Boot animation
-- BLE advertising
-- Connected indication
-- Lock / Unlock effects
-- Engine running
-- Fault indication
-
-### Connectivity
-
-- Wi-Fi Access Point
-- HTTP API
-- OTA firmware updates
-
-### Security
-
-- Command validation
-- Expandable authentication framework
+Battery/coolant acquisition is unavailable and reported invalid. GPIO34 reporting is gated pending electrical verification. OTA and FaultManager are empty stubs, not working update or fault logging features. RGB has scene implementations but not all scenes have triggers; tamper indication has no siren. An independent ignition/key fallback remains a hardware requirement.
 
 ---
 
@@ -102,7 +73,7 @@ Working
 - Vehicle Controller
 - Relay Manager
 - Wi-Fi AP
-- OTA Framework
+- OTA stub (not functional)
 - RGB Manager
 
 Currently Improving
@@ -116,8 +87,8 @@ Currently Improving
 
 # Roadmap
 
-- Secure BLE pairing
-- OTA improvements
+- Verify authenticated BLE pairing on actual phones
+- Implement signed OTA and fault handling
 - Diagnostic Trouble Codes
 - CAN expansion
 - Mobile App enhancements

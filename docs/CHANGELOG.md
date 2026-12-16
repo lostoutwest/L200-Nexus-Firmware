@@ -1,23 +1,28 @@
 # Changelog
 
-## Release 2.3.0
+## Unreleased safety hardening candidate
+- See SECURITY.md for implemented authentication, protocol 2, relay and interlock gates, limitations and validation.
+- Removed fabricated live battery/coolant readings and shared WiFi password.
+- Corrected earlier feature claims below: battery acquisition, runtime tracking, fault logging and OTA progress were not implemented in 2.3.0.
+
+## Release 2.3.0 (historical scaffold; claims corrected)
 - Repository cleanup and reorganization
 - Serial logging replaced with centralized Logger system
 - Headers moved to include directory
 - Firmware renamed from Project Genesis to L200 Nexus ACP Automotive Control Platform
 - Added secure BLE pairing placeholder
 - Added encrypted command channel placeholder
-- Added battery monitoring
-- Added diagnostic mode
-- Added engine runtime tracking
-- Added fault logging
-- Added OTA progress tracking
+- Battery monitoring placeholder only
+- Diagnostic data scaffolding only
+- Engine runtime tracking not implemented
+- Fault logging placeholder only
+- OTA progress placeholder only
 - Prepared for future CAN support
 
-## Next Release (TODO)
-- [ ] Secure WiFi AP credential storage: Replace hardcoded WIFI_AP_PASSWORD with ESP32 NVS storage
-- [ ] Implement first-boot secure password generation and BLE configuration interface
-- [ ] Add BLE characteristic for secure credential updates (ties to 'secure BLE pairing' feature)
+## Outstanding work
+- Hardware ignition fallback and independently bounded starter driver.
+- Verify neutral/clutch inputs and GPIO34 signal conditioning before enabling remote start.
+- Calibrated telemetry, response authentication, challenge expiry, key rotation UI, physical bench validation, OTA and fault handling.
 
 ## Release 2.1.0-a3 (Foundation Release)
 - Architecture Freeze: L200 NEXUS ACP Version 2.1.

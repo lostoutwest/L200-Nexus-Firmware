@@ -2,7 +2,7 @@
 
 #include <Arduino.h>
 #include <FastLED.h>
-#include "../include/config.h"
+#include "Config.h"
 
 class RGBManager
 {
@@ -23,7 +23,7 @@ private:
     void chase(CRGB color, float speed);
 
     RGBScene currentScene = RGBScene::OFF;
-    uint8_t currentBrightness = RGB_BRIGHTNESS;
+    uint8_t currentBrightness = RGB_DEFAULT_BRIGHTNESS;
 
     unsigned long lastUpdate = 0;
     float animationPhase = 0.0f;

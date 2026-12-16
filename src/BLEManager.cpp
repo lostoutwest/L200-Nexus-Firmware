@@ -1,190 +1,93 @@
 #include "../include/BLEManager.h"
-
 #include "../include/VehicleController.h"
 #include "../include/Config.h"
-#include "../include/Logger.h"
+#include "../include/SecurityManager.h"
+#include "../include/CommandDispatcher.h"
+#include <ArduinoJson.h>
+#include <freertos/FreeRTOS.h>
+#include <freertos/queue.h>
 
 BLEManager BLE;
-
-//======================================================
-// Server Callbacks
-//======================================================
-
-class ServerCallbacks : public NimBLEServerCallbacks
-{
-    void onConnect(NimBLEServer* server,
-                   NimBLEConnInfo& connInfo) override
-    {
-        Vehicle.setBLEConnected(true);
-
-        Log.info("[BLE] Client Connected");
-    }
-
-    void onDisconnect(NimBLEServer* server,
-                      NimBLEConnInfo& connInfo,
-                      int reason) override
-    {
-        Vehicle.setBLEConnected(false);
-
-        Log.info("[BLE] Client Disconnected");
-
+namespace {
+struct Packet { char body[257]; uint16_t connection; };
+QueueHandle_t commands = nullptr;
+uint32_t lastNotify = 0;
+class ServerCallbacks : public NimBLEServerCallbacks {
+    void onDisconnect(NimBLEServer*, NimBLEConnInfo&, int) override {
         NimBLEDevice::getAdvertising()->start();
     }
-};
-
-//======================================================
-// Command Characteristic
-//======================================================
-
-class CommandCallbacks : public NimBLECharacteristicCallbacks
-{
-    void onWrite(NimBLECharacteristic* characteristic,
-                 NimBLEConnInfo& connInfo) override
-    {
-        std::string value = characteristic->getValue();
-
-        if(value.empty())
-            return;
-
-        String cmd = String(value.c_str());
-
-        cmd.trim();
-
-        cmd.toUpperCase();
-
-        Log.info("[BLE] RX : " + cmd);
-
-        //------------------------------------------------
-
-        if(cmd == "LOCK")
-        {
-            Vehicle.lock();
-        }
-        else if(cmd == "UNLOCK")
-        {
-            Vehicle.unlock();
-        }
-        else if(cmd == "IGNITION_ON")
-        {
-            Vehicle.ignitionOn();
-        }
-        else if(cmd == "IGNITION_OFF")
-        {
-            Vehicle.ignitionOff();
-        }
-        else if(cmd == "START_ENGINE")
-        {
-            Vehicle.startEngine();
-        }
-        else if(cmd == "HEADLIGHT_ON")
-        {
-            Vehicle.headlights(true);
-        }
-        else if(cmd == "HEADLIGHT_OFF")
-        {
-            Vehicle.headlights(false);
-        }
-
-        BLE.notifyStatus();
+    void onAuthenticationComplete(NimBLEConnInfo& info) override {
+        if (!info.isEncrypted() || !info.isAuthenticated() || !info.isBonded())
+            NimBLEDevice::getServer()->disconnect(info.getConnHandle());
     }
 };
-
-//======================================================
-// BLE Startup
-//======================================================
-
-void BLEManager::begin()
-{
-    Log.info("[BLE] Initialising...");
-
+class CommandCallbacks : public NimBLECharacteristicCallbacks {
+    void onWrite(NimBLECharacteristic* characteristic, NimBLEConnInfo& info) override {
+        if (!info.isEncrypted() || !info.isAuthenticated() || !info.isBonded()) return;
+        const std::string value = characteristic->getValue();
+        if (value.empty() || value.size() > 256 || !commands) return;
+        Packet packet{};
+        memcpy(packet.body, value.data(), value.size());
+        packet.connection = info.getConnHandle();
+        // Never touch Vehicle, Security or relay state from the NimBLE task.
+        xQueueSend(commands, &packet, 0); // A full queue produces no acknowledgement; client times out.
+    }
+};
+}
+void BLEManager::begin() {
+    if (!Security.ready()) return;
+    commands = xQueueCreate(8, sizeof(Packet));
+    if (!commands) return;
     NimBLEDevice::init(DEVICE_NAME);
-
-    NimBLEDevice::setPower(ESP_PWR_LVL_P9);
-
+    NimBLEDevice::setMTU(517);
+    NimBLEDevice::setSecurityAuth(true, true, true); // bonding, MITM, secure connections
+    NimBLEDevice::setSecurityIOCap(BLE_HS_IO_DISPLAY_ONLY);
+    NimBLEDevice::setSecurityPasskey(Security.passkey());
     server = NimBLEDevice::createServer();
-
     server->setCallbacks(new ServerCallbacks());
-
-    //--------------------------------------------------
-
-    service = server->createService(
-        NimBLEUUID(SERVICE_UUID)
-    );
-
-    //--------------------------------------------------
-
-    commandChar = service->createCharacteristic(
-        NimBLEUUID(COMMAND_UUID),
-        NIMBLE_PROPERTY::WRITE |
-        NIMBLE_PROPERTY::WRITE_NR
-    );
-
-    commandChar->setCallbacks(
-        new CommandCallbacks()
-    );
-
-    //--------------------------------------------------
-
-    statusChar = service->createCharacteristic(
-        NimBLEUUID(STATUS_UUID),
-        NIMBLE_PROPERTY::READ |
-        NIMBLE_PROPERTY::NOTIFY
-    );
-
-    statusChar->setValue(
-        "{\"boot\":true}"
-    );
-
-    //--------------------------------------------------
-
-    service->start();
-
-    Log.info("[BLE] Service Started");
-
-    //--------------------------------------------------
-
-    NimBLEAdvertising* advertising =
-        NimBLEDevice::getAdvertising();
-
-    advertising->addServiceUUID(
-        NimBLEUUID(SERVICE_UUID)
-    );
-
+    service = server->createService(NimBLEUUID(SERVICE_UUID));
+    commandChar = service->createCharacteristic(NimBLEUUID(COMMAND_UUID),
+        NIMBLE_PROPERTY::WRITE | NIMBLE_PROPERTY::WRITE_ENC | NIMBLE_PROPERTY::WRITE_AUTHEN);
+    commandChar->setCallbacks(new CommandCallbacks());
+    statusChar = service->createCharacteristic(NimBLEUUID(STATUS_UUID),
+        NIMBLE_PROPERTY::READ | NIMBLE_PROPERTY::READ_ENC | NIMBLE_PROPERTY::READ_AUTHEN | NIMBLE_PROPERTY::NOTIFY);
+    statusChar->setValue(Vehicle.json().c_str());
+    if (!server->start()) return;
+    auto* advertising = NimBLEDevice::getAdvertising();
+    advertising->addServiceUUID(NimBLEUUID(SERVICE_UUID));
     advertising->setName(DEVICE_NAME);
-
     advertising->enableScanResponse(true);
-
     advertising->start();
-
-    Log.info("[BLE] Advertising Started");
 }
-
-//======================================================
-
-void BLEManager::update()
-{
-    // Reserved for future connection monitoring
+void BLEManager::update() {
+    if (!server) return;
+    Vehicle.setBLEConnected(server->getConnectedCount() > 0);
+    Packet packet;
+    // Bound work per loop so hostile traffic cannot starve relay timeouts.
+    if (xQueueReceive(commands, &packet, 0) == pdTRUE) {
+        auto peer = server->getPeerInfoByHandle(packet.connection);
+        String command;
+        bool authenticated = peer.isEncrypted() && peer.isAuthenticated() && peer.isBonded() &&
+                             Security.verify(String(packet.body), command);
+        bool accepted = authenticated && dispatchCommand(command);
+        JsonDocument doc;
+        deserializeJson(doc, Vehicle.json());
+        doc["ok"] = accepted;
+        doc["command"] = command;
+        JsonDocument request;
+        if (!deserializeJson(request, packet.body)) doc["request_nonce"] = request["nonce"].as<String>();
+        String result; serializeJson(doc, result);
+        statusChar->setValue(result.c_str());
+        statusChar->notify(packet.connection);
+    }
+    if (millis() - lastNotify >= BLE_NOTIFY_MS) {
+        lastNotify = millis();
+        notifyStatus();
+    }
 }
-
-//======================================================
-
-bool BLEManager::connected() const
-{
-    return Vehicle.bleConnected();
-}
-
-//======================================================
-
-void BLEManager::notifyStatus()
-{
-    if(statusChar == nullptr)
-        return;
-
-    String json = Vehicle.json();
-
-    statusChar->setValue(json.c_str());
-
+bool BLEManager::connected() const { return Vehicle.bleConnected(); }
+void BLEManager::notifyStatus() {
+    if (!statusChar) return;
+    statusChar->setValue(Vehicle.json().c_str());
     statusChar->notify();
-
-    Log.info("[BLE] TX : " + json);
 }
