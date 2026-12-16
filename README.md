@@ -1,5 +1,11 @@
 # L200 Nexus ACP Firmware
 
+## Selected controller
+
+L200 firmware: NodeMCU-32S / classic ESP32. Build environment nodemcu32s. Existing safety gates remain disabled until hardware verification.
+
+Hardware allocation: L200 → NodeMCU-32S; ATEA → ESP32-C6 Nano. Apps are project-specific; neither board nor APK is interchangeable with the other project. Verify chip identity and wiring before writing firmware.
+
 ESP32-based Automotive Control Platform (ACP) for the 1981 Mitsubishi L200 Sport.
 
 The goal of this project is to provide a modern Bluetooth LE vehicle controller with support for remote locking, ignition control, engine starting, lighting, OTA updates and a companion Flutter application.

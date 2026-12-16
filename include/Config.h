@@ -13,6 +13,7 @@ Framework : PlatformIO
 */
 
 #include <Arduino.h>
+#include "BoardTarget.h"
 
 //
 //----------------------------------------------------------
