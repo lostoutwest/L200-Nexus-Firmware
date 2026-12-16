@@ -108,7 +108,14 @@ Framework : PlatformIO
 
 #define WIFI_AP_NAME           "L200-NEXUS"
 
-#define WIFI_AP_PASSWORD       "L200Nexus"
+// Credentials are generated per device and persisted in NVS.
+// Leave remote starting disabled until an installer verifies the hardware circuit.
+#define REMOTE_START_ENABLED 0
+#define ENGINE_SIGNAL_VERIFIED 0
+#define PIN_NEUTRAL_SAFE -1
+#define PIN_CLUTCH_SAFE -1
+#define ENGINE_RUNNING_ACTIVE HIGH
+#define INTERLOCK_SAFE_LEVEL LOW
 
 //
 //----------------------------------------------------------

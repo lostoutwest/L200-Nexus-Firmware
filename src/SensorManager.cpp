@@ -84,6 +84,7 @@ void SensorManager::update()
     }
     else if (currentMode != SensorMode::LOCKED)
     {
+        if (Vehicle.state().tamperDetected) Lighting.setScene(RGBScene::IDLE);
         Vehicle.state().tamperDetected = false;
     }
 
@@ -134,7 +135,9 @@ bool SensorManager::readAcceleration(float& x, float& y, float& z)
 
     auto readAxis = []() -> int16_t
     {
-        int16_t raw = static_cast<int16_t>((Wire.read() << 8) | Wire.read());
+        const uint8_t high = Wire.read();
+        const uint8_t low = Wire.read();
+        int16_t raw = static_cast<int16_t>((uint16_t(high) << 8) | low);
         return raw >> 4;
     };
     x = readAxis() * 0.0009765625f;

@@ -9,17 +9,11 @@ RelayManager Relays;
 
 void RelayManager::begin()
 {
-    pinMode(PIN_LOCK_RELAY, OUTPUT);
-    pinMode(PIN_UNLOCK_RELAY, OUTPUT);
-    pinMode(PIN_IGNITION_RELAY, OUTPUT);
-    pinMode(PIN_STARTER_RELAY, OUTPUT);
-    pinMode(PIN_HEADLIGHT_RELAY, OUTPUT);
-
-    digitalWrite(PIN_LOCK_RELAY, HIGH);
-    digitalWrite(PIN_UNLOCK_RELAY, HIGH);
-    digitalWrite(PIN_IGNITION_RELAY, HIGH);
-    digitalWrite(PIN_STARTER_RELAY, HIGH);
-    digitalWrite(PIN_HEADLIGHT_RELAY, HIGH);
+    for (uint8_t pin : {PIN_LOCK_RELAY, PIN_UNLOCK_RELAY, PIN_IGNITION_RELAY,
+                        PIN_STARTER_RELAY, PIN_HEADLIGHT_RELAY}) {
+        digitalWrite(pin, HIGH);
+        pinMode(pin, OUTPUT);
+    }
 }
 
 //====================================================
@@ -70,7 +64,7 @@ void RelayManager::updatePulse(Pulse& timer)
 void RelayManager::lock()
 {
     // Use non-blocking pulse for lock
-    if (lockTimer.active)
+    if (lockTimer.active || unlockTimer.active)
         return;
 
     startPulse(
@@ -86,7 +80,7 @@ void RelayManager::lock()
 
 void RelayManager::unlock()
 {
-    if (unlockTimer.active)
+    if (lockTimer.active || unlockTimer.active)
         return;
 
     startPulse(
@@ -110,6 +104,7 @@ void RelayManager::ignitionOn()
 
 void RelayManager::ignitionOff()
 {
+    cancelStarter();
     digitalWrite(
         PIN_IGNITION_RELAY,
         HIGH
@@ -161,4 +156,9 @@ bool RelayManager::unlockPulseActive() const
 bool RelayManager::starterActive() const
 {
     return starterTimer.active;
+}
+
+void RelayManager::cancelStarter() {
+    digitalWrite(PIN_STARTER_RELAY, HIGH);
+    starterTimer.active = false;
 }

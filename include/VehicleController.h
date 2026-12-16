@@ -49,6 +49,8 @@ public:
 private:
 
     VehicleState vehicle;
+    uint32_t lastCrank = 0;
+    bool attemptedCrank = false;
 };
 
 extern VehicleController Vehicle;

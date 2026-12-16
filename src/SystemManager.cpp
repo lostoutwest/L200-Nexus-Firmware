@@ -25,14 +25,14 @@ void SystemManager::begin()
     Lighting.begin();
     Lighting.setScene(RGBScene::BOOT);
     Vehicle.begin();
-    Relays.begin();
+
     Sensors.begin();
 
+    Security.begin();
     BLE.begin();
     WiFiInterface.begin();
     Faults.begin();
     OTA.begin();
-    Security.begin();
 
     Log.info("System Ready");
     Lighting.setScene(RGBScene::IDLE);

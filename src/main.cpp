@@ -1,6 +1,7 @@
 #include <Arduino.h>
 
 #include "../include/Config.h"
+#include "../include/RelayManager.h"
 #include "../include/SystemManager.h"
 #include "../include/Logger.h"
 
@@ -10,6 +11,7 @@
 
 void setup()
 {
+    Relays.begin(); // First application action: preload inactive outputs.
     Serial.begin(115200);
     Log.begin();
 

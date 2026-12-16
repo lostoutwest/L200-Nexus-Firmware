@@ -6,12 +6,14 @@
 #include <ArduinoJson.h>
 #include <WebServer.h>
 #include <WiFi.h>
+#include "../include/SecurityManager.h"
+#include "../include/CommandDispatcher.h"
 
 WiFiManager WiFiInterface;
 
 namespace {
 const char* AP_SSID = WIFI_AP_NAME;
-const char* AP_PASSWORD = WIFI_AP_PASSWORD;
+
 const IPAddress AP_IP(192, 168, 4, 1);
 const IPAddress AP_GATEWAY(192, 168, 4, 1);
 const IPAddress AP_SUBNET(255, 255, 255, 0);
@@ -19,46 +21,7 @@ const IPAddress AP_SUBNET(255, 255, 255, 0);
 WebServer server(80);
 
 String statusJson() {
-    JsonDocument doc;
-    VehicleState &state = Vehicle.state();
-
-    doc["locked"]      = state.locked;
-    doc["battery"]     = state.batteryVoltage;
-    doc["water_temp"]  = state.coolantTemperature;
-    doc["temp"]        = state.coolantTemperature;
-    doc["engine"]      = state.engineRunning;
-    doc["ignition"]    = state.ignition;
-    doc["headlights"]  = state.headlights;
-    doc["signal"]      = WiFi.softAPgetStationNum() > 0 ? -45 : 0;
-
-    String output;
-    serializeJson(doc, output);
-    return output;
-}
-
-bool handleCommand(const String& command) {
-    if (command == "LOCK") {
-        return Vehicle.lock() != VehicleEvent::NONE;
-    }
-    if (command == "UNLOCK") {
-        return Vehicle.unlock() != VehicleEvent::NONE;
-    }
-    if (command == "IGNITION_ON") {
-        return Vehicle.ignitionOn() != VehicleEvent::NONE;
-    }
-    if (command == "IGNITION_OFF" || command == "STOP_ENGINE") {
-        return Vehicle.ignitionOff() != VehicleEvent::NONE;
-    }
-    if (command == "START_ENGINE") {
-        return Vehicle.startEngine() != VehicleEvent::NONE;
-    }
-    if (command == "HEADLIGHT_ON") {
-        return Vehicle.headlights(true) != VehicleEvent::NONE;
-    }
-    if (command == "HEADLIGHT_OFF") {
-        return Vehicle.headlights(false) != VehicleEvent::NONE;
-    }
-    return false;
+    return Vehicle.json();
 }
 
 void sendStatus() {
@@ -76,27 +39,20 @@ void sendHome() {
     html += "<p>API endpoints:</p>";
     html += "<ul>";
     html += "<li><code>GET /api/status</code></li>";
-    html += "<li><code>POST /api/command</code> with JSON <code>{ &quot;command&quot;:&quot;LOCK&quot; }</code></li>";
+    html += "<li>POST /api/command requires a protocol v2 signed command envelope. See docs/SECURITY.md.</li>";
     html += "</ul>";
     html += "</body></html>";
     server.send(200, "text/html", html);
 }
 
 void handleApiCommand() {
-    JsonDocument doc;
-    const DeserializationError error = deserializeJson(doc, server.arg("plain"));
-    if (error || !doc["command"].is<String>()) {
-        server.send(400, "application/json", "{\"ok\":false,\"msg\":\"missing command\"}");
+    String command;
+    if (!Security.verify(server.arg("plain"), command)) {
+        server.send(401, "application/json", "{\"ok\":false,\"msg\":\"authentication failed\"}");
         return;
     }
-
-    String command = doc["command"];
-    command.trim();
-    command.toUpperCase();
-
-    const bool ok = handleCommand(command);
-    if (!ok) {
-        server.send(400, "application/json", "{\"ok\":false,\"msg\":\"unknown or rejected command\"}");
+    if (!dispatchCommand(command)) {
+        server.send(409, "application/json", "{\"ok\":false,\"msg\":\"unsupported command or safety interlock\"}");
         return;
     }
 
@@ -105,11 +61,12 @@ void handleApiCommand() {
 }
 
 void WiFiManager::begin() {
+    if (!Security.ready()) return;
     WiFi.mode(WIFI_AP);
     WiFi.softAPConfig(AP_IP, AP_GATEWAY, AP_SUBNET);
     WiFi.softAP(
         WIFI_AP_NAME,
-        WIFI_AP_PASSWORD
+        Security.wifiPassword().c_str()
     );
 
     server.on("/", HTTP_GET, sendHome);
