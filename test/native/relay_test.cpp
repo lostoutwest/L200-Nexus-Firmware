@@ -9,23 +9,35 @@ std::vector<Action> actions;
 std::map<uint8_t,int> levels;
 uint32_t now = 0;
 uint32_t millis() { return now; }
-void pinMode(uint8_t p,int m) { actions.push_back({p,m,true}); assert(levels[p] == HIGH); }
+void pinMode(uint8_t p,int m) { actions.push_back({p,m,true}); assert(levels[p] == ((p==PIN_LOCK_RELAY || p==PIN_UNLOCK_RELAY) ? LOW : HIGH)); }
 void digitalWrite(uint8_t p,int v) { actions.push_back({p,v,false}); levels[p]=v; }
 int main() {
     Relays.begin();
     assert(actions.size()==10);
     for (int i=0;i<10;i+=2) { assert(!actions[i].mode); assert(actions[i+1].mode); }
+    assert(levels[PIN_LOCK_RELAY]==LOW && levels[PIN_UNLOCK_RELAY]==LOW);
+    Relays.headlights(true); assert(levels[PIN_HEADLIGHT_RELAY]==LOW);
+    Relays.headlights(false); assert(levels[PIN_HEADLIGHT_RELAY]==HIGH);
     Relays.lock(); Relays.unlock();
+    assert(levels[PIN_LOCK_RELAY]==HIGH && levels[PIN_UNLOCK_RELAY]==LOW);
+    now=LOCK_PULSE_TIME-1; Relays.update();
+    assert(Relays.lockPulseActive() && levels[PIN_LOCK_RELAY]==HIGH);
     assert(Relays.lockPulseActive()); assert(!Relays.unlockPulseActive());
     now=LOCK_PULSE_TIME; Relays.update();
-    assert(!Relays.lockPulseActive()); assert(levels[PIN_LOCK_RELAY]==HIGH);
+    assert(!Relays.lockPulseActive()); assert(levels[PIN_LOCK_RELAY]==LOW);
     Relays.unlock(); Relays.lock();
+    assert(levels[PIN_LOCK_RELAY]==LOW && levels[PIN_UNLOCK_RELAY]==HIGH);
     assert(Relays.unlockPulseActive()); assert(!Relays.lockPulseActive());
-    Relays.ignitionOn(); Relays.starter();
+    now+=UNLOCK_PULSE_TIME; Relays.update();
+    assert(!Relays.unlockPulseActive() && levels[PIN_UNLOCK_RELAY]==LOW);
+    Relays.ignitionOn(); assert(levels[PIN_IGNITION_RELAY]==LOW);
+    Relays.starter(); assert(levels[PIN_STARTER_RELAY]==LOW);
     Relays.ignitionOff();
     assert(!Relays.starterActive()); assert(levels[PIN_STARTER_RELAY]==HIGH);
     Relays.starter(); now+=STARTER_TIME-1; Relays.update(); assert(Relays.starterActive());
     now++; Relays.update(); assert(!Relays.starterActive());
     now=UINT32_MAX-100; Relays.starter(); now=STARTER_TIME-101; Relays.update();
     assert(!Relays.starterActive()); // millis rollover
+    now=UINT32_MAX-100; Relays.lock(); now=LOCK_PULSE_TIME-101; Relays.update();
+    assert(!Relays.lockPulseActive() && levels[PIN_LOCK_RELAY]==LOW);
 }

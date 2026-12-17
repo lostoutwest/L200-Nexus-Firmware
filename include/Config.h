@@ -63,6 +63,10 @@ Framework : PlatformIO
 
 #define PIN_RGB                22
 
+// Installed door-lock relay inputs are active HIGH. Other relays remain active LOW.
+#define LOCK_RELAY_ACTIVE_LEVEL HIGH
+#define UNLOCK_RELAY_ACTIVE_LEVEL HIGH
+
 //
 //----------------------------------------------------------
 // Inputs
