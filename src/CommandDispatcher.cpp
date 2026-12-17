@@ -1,7 +1,10 @@
 #include "../include/CommandDispatcher.h"
 #include "../include/VehicleController.h"
 #include "../include/RelayManager.h"
+#include "../include/SensorManager.h"
 bool dispatchCommand(const String& command) {
+    if (command == "STATUS") return true;
+    if (command == "CALIBRATE_TILT") return Sensors.calibrateTilt();
     if (command == "LOCK") return Vehicle.lock() != VehicleEvent::NONE;
     if (command == "UNLOCK") return Vehicle.unlock() != VehicleEvent::NONE;
     if (command == "IGNITION_ON") { Vehicle.ignitionOn(); return true; }

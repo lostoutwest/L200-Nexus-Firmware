@@ -2,6 +2,14 @@
 #include "../include/Config.h"
 
 RelayManager Relays;
+namespace {
+int activeLevel(uint8_t pin) {
+    if (pin == PIN_LOCK_RELAY) return LOCK_RELAY_ACTIVE_LEVEL;
+    if (pin == PIN_UNLOCK_RELAY) return UNLOCK_RELAY_ACTIVE_LEVEL;
+    return LOW;
+}
+int inactiveLevel(uint8_t pin) { return activeLevel(pin) == HIGH ? LOW : HIGH; }
+}
 
 //====================================================
 // Initialisation
@@ -11,7 +19,7 @@ void RelayManager::begin()
 {
     for (uint8_t pin : {PIN_LOCK_RELAY, PIN_UNLOCK_RELAY, PIN_IGNITION_RELAY,
                         PIN_STARTER_RELAY, PIN_HEADLIGHT_RELAY}) {
-        digitalWrite(pin, HIGH);
+        digitalWrite(pin, inactiveLevel(pin));
         pinMode(pin, OUTPUT);
     }
 }
@@ -36,7 +44,7 @@ void RelayManager::startPulse(
     uint8_t pin,
     uint16_t duration)
 {
-    digitalWrite(pin, LOW);
+    digitalWrite(pin, activeLevel(pin));
 
     timer.active = true;
     timer.pin = pin;
@@ -51,7 +59,7 @@ void RelayManager::updatePulse(Pulse& timer)
 
     if ((millis() - timer.startTime) >= timer.duration)
     {
-        digitalWrite(timer.pin, HIGH);
+        digitalWrite(timer.pin, inactiveLevel(timer.pin));
 
         timer.active = false;
     }

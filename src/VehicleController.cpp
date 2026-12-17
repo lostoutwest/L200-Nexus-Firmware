@@ -5,6 +5,7 @@
 #include <ArduinoJson.h>
 #include "../include/Config.h"
 #include "../include/SecurityManager.h"
+#include "../include/SensorManager.h"
 
 VehicleController Vehicle;
 
@@ -118,6 +119,15 @@ String VehicleController::json()
     doc["cranking"] = Relays.starterActive();
     doc["remote_start_enabled"] = bool(REMOTE_START_ENABLED && ENGINE_SIGNAL_VERIFIED && PIN_NEUTRAL_SAFE >= 0 && PIN_CLUTCH_SAFE >= 0);
     doc["protocol"] = 2;
+    doc["firmware"] = FW_VERSION;
+    doc["firmwareVersion"] = FW_VERSION;
+    doc["tiltCalibrationSupported"] = true;
+    doc["mma8452qAvailable"] = Sensors.available();
+    doc["tiltValid"] = Sensors.available();
+    doc["tiltCalibrated"] = Sensors.calibrated();
+    doc["tiltCalibrationStatus"] = Sensors.calibrationStatus();
+    doc["tiltPitch"] = vehicle.pitch;
+    doc["tiltRoll"] = vehicle.roll;
     doc["nonce"] = Security.nonce();
     doc["ble"] = vehicle.bleConnected;
     doc["motionDetected"] = vehicle.motionDetected;

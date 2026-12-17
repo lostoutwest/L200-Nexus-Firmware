@@ -12,6 +12,18 @@ namespace {
 struct Packet { char body[257]; uint16_t connection; };
 QueueHandle_t commands = nullptr;
 uint32_t lastNotify = 0;
+String bleStatusJson() {
+    JsonDocument doc;
+    deserializeJson(doc, Vehicle.json());
+    // Avoid duplicate aliases and metadata exceeding the 512-byte GATT value.
+    for (const char* key : {"firmware", "tiltCalibrationSupported",
+            "tiltCalibrated", "tiltPitch", "tiltRoll", "tiltValid", "ble"})
+        doc.remove(key);
+    String out;
+    serializeJson(doc, out);
+    return out;
+}
+
 class ServerCallbacks : public NimBLEServerCallbacks {
     void onDisconnect(NimBLEServer*, NimBLEConnInfo&, int) override {
         NimBLEDevice::getAdvertising()->start();
@@ -51,7 +63,7 @@ void BLEManager::begin() {
     commandChar->setCallbacks(new CommandCallbacks());
     statusChar = service->createCharacteristic(NimBLEUUID(STATUS_UUID),
         NIMBLE_PROPERTY::READ | NIMBLE_PROPERTY::READ_ENC | NIMBLE_PROPERTY::READ_AUTHEN | NIMBLE_PROPERTY::NOTIFY);
-    statusChar->setValue(Vehicle.json().c_str());
+    statusChar->setValue(bleStatusJson().c_str());
     if (!server->start()) return;
     auto* advertising = NimBLEDevice::getAdvertising();
     advertising->addServiceUUID(NimBLEUUID(SERVICE_UUID));
@@ -71,7 +83,10 @@ void BLEManager::update() {
                              Security.verify(String(packet.body), command);
         bool accepted = authenticated && dispatchCommand(command);
         JsonDocument doc;
-        deserializeJson(doc, Vehicle.json());
+        JsonDocument state;
+        deserializeJson(state, Vehicle.json());
+        for (const char* key : {"nonce", "cranking", "ignition", "engine", "tiltCalibrationStatus"})
+            doc[key] = state[key];
         doc["ok"] = accepted;
         doc["command"] = command;
         JsonDocument request;
@@ -88,6 +103,6 @@ void BLEManager::update() {
 bool BLEManager::connected() const { return Vehicle.bleConnected(); }
 void BLEManager::notifyStatus() {
     if (!statusChar) return;
-    statusChar->setValue(Vehicle.json().c_str());
+    statusChar->setValue(bleStatusJson().c_str());
     statusChar->notify();
 }
