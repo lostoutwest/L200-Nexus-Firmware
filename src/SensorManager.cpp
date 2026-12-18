@@ -5,6 +5,7 @@
 #include <math.h>
 
 #include "../include/Logger.h"
+#include "../include/Config.h"
 #include "../include/RGBManager.h"
 #include "../include/VehicleController.h"
 
@@ -65,6 +66,9 @@ void SensorManager::update()
     Vehicle.state().pitch = atan2f(x, sqrtf(y * y + z * z)) * 57.2957795f;
     Vehicle.state().roll = atan2f(y, sqrtf(x * x + z * z)) * 57.2957795f;
 
+    impact = sampled && fabsf(magnitude - previousMagnitude) >= MOTION_DELTA_G;
+    sampled = true;
+
     Vehicle.state().motionDetected =
         fabsf(magnitude - previousMagnitude) >= MOTION_DELTA_G ||
         fabsf(x) >= MOTION_AXIS_G ||
@@ -77,16 +81,8 @@ void SensorManager::update()
         fabsf(Vehicle.state().pitch) >= TILT_ANGLE_DEG ||
         fabsf(Vehicle.state().roll) >= TILT_ANGLE_DEG;
 
-    if (currentMode == SensorMode::LOCKED && (Vehicle.state().motionDetected || Vehicle.state().tiltDetected))
-    {
-        Vehicle.state().tamperDetected = true;
-        Lighting.setScene(RGBScene::ALARM);
-    }
-    else if (currentMode != SensorMode::LOCKED)
-    {
-        if (Vehicle.state().tamperDetected) Lighting.setScene(RGBScene::IDLE);
-        Vehicle.state().tamperDetected = false;
-    }
+    // AlarmPolicy owns arming, settling and the bounded horn/light cycle.
+    Vehicle.state().tamperDetected = Vehicle.alarmIsActive();
 
     previousMagnitude = magnitude;
     previousPitch = Vehicle.state().pitch;

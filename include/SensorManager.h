@@ -16,6 +16,8 @@ public:
     void update();
 
     bool available() const;
+    bool fresh() const { return sampled && millis() - lastUpdate < 500; }
+    bool impactDetected() const { return fresh() && impact; }
     SensorMode mode() const;
 
 private:
@@ -25,6 +27,8 @@ private:
     void selectMode();
 
     bool sensorAvailable = false;
+    bool sampled = false;
+    bool impact = false;
     uint8_t sensorAddress = 0x1C;
     SensorMode currentMode = SensorMode::LOCKED;
     float previousMagnitude = 1.0f;

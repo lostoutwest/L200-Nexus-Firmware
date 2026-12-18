@@ -32,12 +32,16 @@ public:
 
     void starter();
     void cancelStarter();
+    void safeOff();
 
     //--------------------------------------------------
     // Headlights
     //--------------------------------------------------
 
     void headlights(bool state);
+    bool hornPulse();
+    void cancelHorn();
+    bool hornActive() const;
 
     //--------------------------------------------------
     // Status
@@ -67,6 +71,7 @@ private:
     Pulse unlockTimer;
 
     Pulse starterTimer;
+    Pulse hornTimer;
 
     //--------------------------------------------------
 

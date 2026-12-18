@@ -9,6 +9,10 @@ RelayManager Relays;
 
 void RelayManager::begin()
 {
+#if PIN_HORN_RELAY >= 0
+    digitalWrite(PIN_HORN_RELAY, HIGH);
+    pinMode(PIN_HORN_RELAY, OUTPUT);
+#endif
     for (uint8_t pin : {PIN_LOCK_RELAY, PIN_UNLOCK_RELAY, PIN_IGNITION_RELAY,
                         PIN_STARTER_RELAY, PIN_HEADLIGHT_RELAY}) {
         digitalWrite(pin, HIGH);
@@ -25,6 +29,7 @@ void RelayManager::update()
     updatePulse(lockTimer);
     updatePulse(unlockTimer);
     updatePulse(starterTimer);
+    updatePulse(hornTimer);
 }
 
 //====================================================
@@ -161,4 +166,28 @@ bool RelayManager::starterActive() const
 void RelayManager::cancelStarter() {
     digitalWrite(PIN_STARTER_RELAY, HIGH);
     starterTimer.active = false;
+}
+
+bool RelayManager::hornPulse() {
+#if PIN_HORN_RELAY >= 0
+    if (hornTimer.active) return false; // Repeats cannot extend the pulse.
+    startPulse(hornTimer, PIN_HORN_RELAY, HORN_PULSE_MS);
+    return true;
+#else
+    return false;
+#endif
+}
+void RelayManager::cancelHorn() {
+#if PIN_HORN_RELAY >= 0
+    digitalWrite(PIN_HORN_RELAY, HIGH);
+#endif
+    hornTimer.active = false;
+}
+bool RelayManager::hornActive() const { return hornTimer.active; }
+
+void RelayManager::safeOff() {
+    lockTimer.active = unlockTimer.active = starterTimer.active = false;
+    for (uint8_t pin : {PIN_LOCK_RELAY, PIN_UNLOCK_RELAY, PIN_IGNITION_RELAY,
+                        PIN_STARTER_RELAY, PIN_HEADLIGHT_RELAY}) digitalWrite(pin, HIGH);
+    cancelHorn();
 }
