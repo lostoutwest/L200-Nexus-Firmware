@@ -4,6 +4,7 @@
 #include "../include/Logger.h"
 #include "../include/Config.h"
 #include <ArduinoJson.h>
+#include "../include/OTAManager.h"
 #include <WebServer.h>
 #include <WiFi.h>
 #include "../include/SecurityManager.h"
@@ -72,6 +73,36 @@ void WiFiManager::begin() {
     server.on("/", HTTP_GET, sendHome);
     server.on("/api/status", HTTP_GET, sendStatus);
     server.on("/api/command", HTTP_POST, handleApiCommand);
+    const char* otaHeaders[] = {"X-L200-OTA-Token"};
+    server.collectHeaders(otaHeaders, 1);
+    server.on("/api/ota/authorize", HTTP_POST, []() {
+        size_t size = 0;
+        String digest;
+        if (!Security.verifyOta(server.arg("plain"), size, digest)) {
+            server.send(401, "application/json", "{\"ok\":false,\"error\":\"Invalid update authorization\"}"); return;
+        }
+        if (!OTA.authorize(size, digest)) {
+            server.send(409, "application/json", "{\"ok\":false,\"error\":\"Update disabled, busy or vehicle unsafe\"}"); return;
+        }
+        server.send(200, "application/json", "{\"ticket\":\"" + OTA.ticket() + "\"}");
+    });
+    server.on("/api/ota/upload", HTTP_POST, []() {
+        if (!OTA.commit()) {
+            JsonDocument error;
+            error["ok"] = false; error["error"] = OTA.error();
+            String body; serializeJson(error, body);
+            server.send(409, "application/json", body); return;
+        }
+        server.send(200, "application/json", "{\"ok\":true,\"rebooting\":true}");
+    }, []() {
+        HTTPUpload& upload = server.upload();
+        switch (upload.status) {
+        case UPLOAD_FILE_START: OTA.startUpload(server.header("X-L200-OTA-Token")); break;
+        case UPLOAD_FILE_WRITE: OTA.write(upload.buf, upload.currentSize); break;
+        case UPLOAD_FILE_END: OTA.finishUpload(); break;
+        case UPLOAD_FILE_ABORTED: OTA.abortUpload(); break;
+        }
+    });
     server.onNotFound([]() {
         server.send(404, "text/plain", "Not found");
     });

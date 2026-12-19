@@ -1,0 +1,46 @@
+name: NodeMCU firmware candidate
+on:
+  push:
+    branches: [feature/horn-alarm-ota]
+  workflow_dispatch:
+permissions:
+  contents: read
+jobs:
+  firmware:
+    runs-on: ubuntu-latest
+    timeout-minutes: 25
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.12'
+      - run: python -m pip install 'platformio>=6.1,<7'
+      - name: Check default hardware gates
+        run: |
+          python - <<'PY'
+          from pathlib import Path
+          import re
+          text = Path('include/Config.h').read_text()
+          for name, value in [('PIN_HORN_RELAY', '-1'), ('ALARM_ENABLED', '0'), ('ENGINE_SIGNAL_VERIFIED', '0'), ('REMOTE_START_ENABLED', '0')]:
+              assert re.search(r'^#define\s+' + name + r'\s+' + re.escape(value) + r'\s*$', text, re.M), name
+          PY
+      - name: Run native relay and alarm tests
+        run: |
+          c++ -std=c++11 -I test/native test/native/relay_test.cpp src/RelayManager.cpp -o /tmp/relay-test
+          /tmp/relay-test
+          c++ -std=c++11 -DPIN_HORN_RELAY=27 -I test/native test/native/relay_test.cpp src/RelayManager.cpp -o /tmp/horn-test
+          /tmp/horn-test
+          c++ -std=c++11 test/native/alarm_test.cpp -o /tmp/alarm-test
+          /tmp/alarm-test
+          c++ -std=c++11 test/native/tilt_test.cpp -o /tmp/tilt-test
+          /tmp/tilt-test
+          c++ -std=c++11 -I test/native test/native/cabin_test.cpp src/CabinProbe.cpp -o /tmp/cabin-test
+          /tmp/cabin-test
+      - run: pio run
+      - run: python tools/package_firmware.py
+      - uses: actions/upload-artifact@v4
+        with:
+          name: L200-NodeMCU-2.4.0-rc3
+          path: dist/*
+          if-no-files-found: error
+          retention-days: 30

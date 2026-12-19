@@ -3,6 +3,7 @@
 #include <Arduino.h>
 #include "VehicleState.h"
 #include "VehicleEvent.h"
+#include "AlarmPolicy.h"
 
 class VehicleController
 {
@@ -16,7 +17,7 @@ public:
     // Vehicle Functions
     //-------------------------------------------------
 
-    VehicleEvent lock();
+    VehicleEvent lock(bool arm = true);
 
     VehicleEvent unlock();
 
@@ -29,6 +30,10 @@ public:
     VehicleEvent stopEngine();
 
     VehicleEvent headlights(bool state);
+    bool horn();
+    bool armAlarm();
+    bool alarmIsActive() const { return alarm.active; }
+    void disarmAlarm();
 
     //-------------------------------------------------
     // BLE
@@ -51,6 +56,7 @@ private:
     VehicleState vehicle;
     uint32_t lastCrank = 0;
     bool attemptedCrank = false;
+    AlarmPolicy alarm;
 };
 
 extern VehicleController Vehicle;

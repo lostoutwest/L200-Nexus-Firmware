@@ -3,6 +3,8 @@
 #include <Arduino.h>
 #include <Wire.h>
 #include <math.h>
+#include <Preferences.h>
+#include "../include/RelayManager.h"
 
 #include "../include/Logger.h"
 #include "../include/RGBManager.h"
@@ -29,6 +31,18 @@ void SensorManager::begin()
 {
     Wire.begin(SENSOR_SDA, SENSOR_SCL);
     Wire.setClock(400000);
+    Wire.setTimeOut(20);
+    Preferences prefs;
+    if (prefs.begin("l200-tilt", true)) {
+        TiltReference saved;
+        if (prefs.getBytesLength("reference") == sizeof(saved) &&
+            prefs.getBytes("reference", &saved, sizeof(saved)) == sizeof(saved) &&
+            saved.valid()) {
+            reference = saved;
+            hasReference = true;
+        }
+        prefs.end();
+    }
     uint8_t id = 0;
     for (uint8_t address : {uint8_t(0x1C), uint8_t(0x1D)})
     {
@@ -53,13 +67,16 @@ void SensorManager::begin()
 
 void SensorManager::update()
 {
+    if (uint32_t(millis() - lastAttempt) < 20) return;
+    lastAttempt = millis();
     if (!sensorAvailable || !readAcceleration(Vehicle.state().accelX, Vehicle.state().accelY, Vehicle.state().accelZ))
         return;
 
     selectMode();
-    const float x = Vehicle.state().accelX;
-    const float y = Vehicle.state().accelY;
-    const float z = Vehicle.state().accelZ;
+    float x = Vehicle.state().accelX;
+    float y = Vehicle.state().accelY;
+    float z = Vehicle.state().accelZ;
+    if (hasReference) reference.rotate(x, y, z);
     const float magnitude = sqrtf(x * x + y * y + z * z);
 
     Vehicle.state().pitch = atan2f(x, sqrtf(y * y + z * z)) * 57.2957795f;
@@ -77,16 +94,9 @@ void SensorManager::update()
         fabsf(Vehicle.state().pitch) >= TILT_ANGLE_DEG ||
         fabsf(Vehicle.state().roll) >= TILT_ANGLE_DEG;
 
-    if (currentMode == SensorMode::LOCKED && (Vehicle.state().motionDetected || Vehicle.state().tiltDetected))
-    {
-        Vehicle.state().tamperDetected = true;
-        Lighting.setScene(RGBScene::ALARM);
-    }
-    else if (currentMode != SensorMode::LOCKED)
-    {
-        if (Vehicle.state().tamperDetected) Lighting.setScene(RGBScene::IDLE);
-        Vehicle.state().tamperDetected = false;
-    }
+    impact = sampled && fabsf(magnitude - previousMagnitude) >= MOTION_DELTA_G;
+    sampled = true;
+    Vehicle.state().tamperDetected = Vehicle.alarmIsActive();
 
     previousMagnitude = magnitude;
     previousPitch = Vehicle.state().pitch;
@@ -143,5 +153,48 @@ bool SensorManager::readAcceleration(float& x, float& y, float& z)
     x = readAxis() * 0.0009765625f;
     y = readAxis() * 0.0009765625f;
     z = readAxis() * 0.0009765625f;
+    return true;
+}
+
+// Commands are dispatched in the main loop. Only sample while no timed relay
+// output is active, so this bounded commissioning operation cannot extend a pulse.
+bool SensorManager::calibrateTilt() {
+    if (Vehicle.state().ignition || Vehicle.state().engineRunning ||
+        Relays.starterActive() || Relays.lockPulseActive() || Relays.unlockPulseActive()) {
+        calibrationResult = "interlock"; return false;
+    }
+    if (!sensorAvailable) { calibrationResult = "sensor_unavailable"; return false; }
+    TiltSamples samples;
+    for (unsigned i=0; i<32; ++i) {
+        float x,y,z;
+        if (!readAcceleration(x,y,z)) {
+            calibrationResult = "insufficient_samples"; return false;
+        }
+        if (!samples.add(x,y,z)) {
+            calibrationResult = "not_stationary"; return false;
+        }
+        delay(20);
+    }
+    if (!samples.stable()) { calibrationResult = "not_stationary"; return false; }
+    const TiltReference candidate = samples.average();
+    if (!candidate.valid()) { calibrationResult = "not_stationary"; return false; }
+    Preferences prefs;
+    if (!prefs.begin("l200-tilt", false)) {
+        calibrationResult = "save_failed"; return false;
+    }
+    const bool saved = prefs.putBytes("reference", &candidate, sizeof(candidate)) == sizeof(candidate);
+    TiltReference checked;
+    const bool verified = saved &&
+        prefs.getBytes("reference", &checked, sizeof(checked)) == sizeof(checked) &&
+        checked.valid() && checked.x==candidate.x && checked.y==candidate.y && checked.z==candidate.z;
+    prefs.end();
+    if (!verified) { calibrationResult = "save_failed"; return false; }
+    reference = candidate;
+    hasReference = true;
+    previousPitch = previousRoll = 0;
+    previousMagnitude = sqrtf(candidate.x*candidate.x+candidate.y*candidate.y+candidate.z*candidate.z);
+    Vehicle.state().pitch = Vehicle.state().roll = 0;
+    Vehicle.state().motionDetected = Vehicle.state().tiltDetected = false;
+    calibrationResult = "ok";
     return true;
 }
