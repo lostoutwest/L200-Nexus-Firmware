@@ -32,11 +32,13 @@ jobs:
           /tmp/horn-test
           c++ -std=c++11 test/native/alarm_test.cpp -o /tmp/alarm-test
           /tmp/alarm-test
+          c++ -std=c++11 test/native/tilt_test.cpp -o /tmp/tilt-test
+          /tmp/tilt-test
       - run: pio run
       - run: python tools/package_firmware.py
       - uses: actions/upload-artifact@v4
         with:
-          name: L200-NodeMCU-2.4.0-rc1
+          name: L200-NodeMCU-2.4.0-rc2
           path: dist/*
           if-no-files-found: error
           retention-days: 30

@@ -12,7 +12,7 @@ build = root / '.pio/build/nodemcu32s'
 framework = Path.home() / '.platformio/packages/framework-arduinoespressif32'
 output = root / 'dist'
 output.mkdir(exist_ok=True)
-version = '2.4.0-rc1'
+version = '2.4.0-rc2'
 name = f'L200-Nexus-NodeMCU-{version}'
 app = (build / 'firmware.bin').read_bytes()
 assert app[0] == 0xE9 and struct.unpack_from('<H', app, 12)[0] == 0, 'Wrong ESP32 image target'

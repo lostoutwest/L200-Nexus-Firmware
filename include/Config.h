@@ -22,7 +22,7 @@ Framework : PlatformIO
 //
 
 #define FW_NAME            "L200 NEXUS ACP"
-#define FW_VERSION         "2.4.0-rc1"
+#define FW_VERSION         "2.4.0-rc2"
 #define HW_REVISION        "Rev A"
 
 #define DEVICE_NAME        "L200-NEXUS"
@@ -63,6 +63,10 @@ Framework : PlatformIO
 
 #define PIN_RGB                22
 
+// Door-lock board uses active HIGH; other relays remain active LOW.
+#define LOCK_RELAY_ACTIVE_LEVEL HIGH
+#define UNLOCK_RELAY_ACTIVE_LEVEL HIGH
+
 // Set only after verifying a spare GPIO and isolated relay interface.
 #ifndef PIN_HORN_RELAY
 #define PIN_HORN_RELAY -1
@@ -92,7 +96,7 @@ Framework : PlatformIO
 //----------------------------------------------------------
 //
 
-#define RGB_LED_COUNT          12
+#define RGB_LED_COUNT          120
 
 #define RGB_DEFAULT_BRIGHTNESS         120
 

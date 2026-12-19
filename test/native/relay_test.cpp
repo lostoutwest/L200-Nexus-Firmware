@@ -9,7 +9,7 @@ std::vector<Action> actions;
 std::map<uint8_t,int> levels;
 uint32_t now = 0;
 uint32_t millis() { return now; }
-void pinMode(uint8_t p,int m) { actions.push_back({p,m,true}); assert(levels[p] == HIGH); }
+void pinMode(uint8_t p,int m) { actions.push_back({p,m,true}); assert(levels[p] == ((p==PIN_LOCK_RELAY || p==PIN_UNLOCK_RELAY) ? LOW : HIGH)); }
 void digitalWrite(uint8_t p,int v) { actions.push_back({p,v,false}); levels[p]=v; }
 int main() {
     Relays.begin();
@@ -34,10 +34,12 @@ int main() {
     assert(!Relays.hornPulse());
 #endif
     Relays.lock(); Relays.unlock();
+    assert(levels[PIN_LOCK_RELAY]==HIGH && levels[PIN_UNLOCK_RELAY]==LOW);
     assert(Relays.lockPulseActive()); assert(!Relays.unlockPulseActive());
     now=LOCK_PULSE_TIME; Relays.update();
-    assert(!Relays.lockPulseActive()); assert(levels[PIN_LOCK_RELAY]==HIGH);
+    assert(!Relays.lockPulseActive()); assert(levels[PIN_LOCK_RELAY]==LOW);
     Relays.unlock(); Relays.lock();
+    assert(levels[PIN_UNLOCK_RELAY]==HIGH && levels[PIN_LOCK_RELAY]==LOW);
     assert(Relays.unlockPulseActive()); assert(!Relays.lockPulseActive());
     Relays.ignitionOn(); Relays.starter();
     Relays.ignitionOff();
@@ -48,7 +50,7 @@ int main() {
     Relays.safeOff();
     assert(!Relays.lockPulseActive() && !Relays.unlockPulseActive() && !Relays.starterActive());
     for (uint8_t pin : {PIN_LOCK_RELAY, PIN_UNLOCK_RELAY, PIN_IGNITION_RELAY,
-                        PIN_STARTER_RELAY, PIN_HEADLIGHT_RELAY}) assert(levels[pin] == HIGH);
+                        PIN_STARTER_RELAY, PIN_HEADLIGHT_RELAY}) assert(levels[pin] == ((pin==PIN_LOCK_RELAY || pin==PIN_UNLOCK_RELAY) ? LOW : HIGH));
     now=UINT32_MAX-100; Relays.starter(); now=STARTER_TIME-101; Relays.update();
     assert(!Relays.starterActive()); // millis rollover
 }

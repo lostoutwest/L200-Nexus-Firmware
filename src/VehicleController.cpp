@@ -140,6 +140,15 @@ String VehicleController::json()
     doc["cranking"] = Relays.starterActive();
     doc["remote_start_enabled"] = bool(REMOTE_START_ENABLED && ENGINE_SIGNAL_VERIFIED && PIN_NEUTRAL_SAFE >= 0 && PIN_CLUTCH_SAFE >= 0);
     doc["firmware"] = FW_VERSION;
+    doc["firmwareVersion"] = FW_VERSION;
+    doc["tiltCalibrationSupported"] = true;
+    doc["mma8452qAvailable"] = Sensors.available();
+    doc["tiltValid"] = Sensors.available();
+    doc["tiltCalibrated"] = Sensors.calibrated();
+    doc["tiltCalibrationStatus"] = Sensors.calibrationStatus();
+    doc["tiltPitch"] = vehicle.pitch;
+    doc["tiltRoll"] = vehicle.roll;
+
     doc["ota_supported"] = OTA.capacity() > 0;
     doc["ota_ready"] = OTA.ready();
     doc["ota_busy"] = OTA.busy();

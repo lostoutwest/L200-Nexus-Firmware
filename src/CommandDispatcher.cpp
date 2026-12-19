@@ -2,8 +2,11 @@
 #include "../include/VehicleController.h"
 #include "../include/RelayManager.h"
 #include "../include/OTAManager.h"
+#include "../include/SensorManager.h"
 bool dispatchCommand(const String& command) {
+    if (command == "STATUS") return true;
     if (OTA.busy()) return false;
+    if (command == "CALIBRATE_TILT") return Sensors.calibrateTilt();
     if (command == "LOCK") return Vehicle.lock() != VehicleEvent::NONE;
     if (command == "LOCK_SILENT") return Vehicle.lock(false) != VehicleEvent::NONE;
     if (command == "UNLOCK") return Vehicle.unlock() != VehicleEvent::NONE;
