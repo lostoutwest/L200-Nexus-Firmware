@@ -7,6 +7,7 @@
 #include <math.h>
 #include "../include/SensorManager.h"
 #include "../include/Config.h"
+#include "../include/CabinProbe.h"
 #include "../include/SecurityManager.h"
 
 VehicleController Vehicle;
@@ -132,6 +133,9 @@ String VehicleController::json()
     doc["ignition"] = vehicle.ignition;
     doc["engine"] = vehicle.engineRunning;
     doc["headlights"] = vehicle.headlights;
+    doc["cabinTemperatureValid"] = Cabin.valid();
+    if (Cabin.valid()) doc["cabinTemperature"] = Cabin.celsius();
+    else doc["cabinTemperature"] = nullptr;
     doc["battery"] = nullptr;
     doc["coolant"] = nullptr;
     doc["battery_valid"] = false;

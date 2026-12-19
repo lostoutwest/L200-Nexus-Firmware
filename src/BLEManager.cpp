@@ -22,7 +22,8 @@ String bleStatusJson() {
             "battery_valid", "coolant_valid", "engine_valid", "cranking",
             "remote_start_enabled", "firmwareVersion", "mma8452qAvailable",
             "pitch", "roll", "protocol", "nonce", "horn_available",
-            "alarm_available", "alarm_armed", "alarm_active"})
+            "alarm_available", "alarm_armed", "alarm_active",
+            "cabinTemperature", "cabinTemperatureValid"})
         doc[key] = state[key];
     String out;
     serializeJson(doc, out);

@@ -14,7 +14,7 @@ Target: classic ESP32 NodeMCU-32S, local build based on c6140177 with the WS2812
 | Door trigger | GPIO32 | Reserved; polarity and interface not verified; no read in firmware. |
 | Key ignition sense | GPIO33 | Reserved; use protected interface, not raw vehicle voltage; no read in firmware. |
 | ADS1115 | Proposed: share GPIO25/26, ADDR to GND (0x48), 3.3 V bus pull-ups | Driver not installed. A0 intake coolant sender; A1 water-pump sender; A2 oil pressure via conditioning; A3 spare. The two resistive senders each need their own measured bias/reference and open/short detection. Oil sender needs regulated 5 V and its 0.5-4.5 V output must be scaled below the 3.3 V ADC supply. |
-| DS18B20 | Proposed: GPIO23 DQ, 4.7k pull-up to 3.3 V | Driver not installed. Use 3-wire power, data, ground; confirm exact probe leads before applying power. |
+| DS18B20 cabin temperature | GPIO23 DQ, 4.7k pull-up to 3.3 V | Three-wire power: red 3V3, black GND, yellow GPIO23 for Surplustronics MOD0380. Async conversions; presence/CRC/range/power-on-sentinel checks. Missing, invalid or stale samples are unavailable. Measurement range is -55..125 C; exactly 85 C is suppressed as a power-on sentinel for this cabin channel. |
 | AFR, MAP, EGT | Unassigned | Do not wire by guess. Identify the exact sensors/conditioners before choosing wiring. |
 | Neutral and clutch interlocks | Unassigned | No software or hardware authorization to enable remote start. |
 
