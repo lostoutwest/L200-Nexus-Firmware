@@ -83,10 +83,12 @@ void SensorManager::update()
     Vehicle.state().roll = atan2f(y, sqrtf(x * x + z * z)) * 57.2957795f;
 
     Vehicle.state().motionDetected =
-        fabsf(magnitude - previousMagnitude) >= MOTION_DELTA_G ||
-        fabsf(x) >= MOTION_AXIS_G ||
-        fabsf(y) >= MOTION_AXIS_G ||
-        fabsf(z - 1.0f) >= MOTION_AXIS_G;
+        sampled && (
+            fabsf(magnitude - previousMagnitude) >= MOTION_DELTA_G ||
+            fabsf(x - previousX) >= MOTION_AXIS_G ||
+            fabsf(y - previousY) >= MOTION_AXIS_G ||
+            fabsf(z - previousZ) >= MOTION_AXIS_G
+        );
 
     Vehicle.state().tiltDetected =
         fabsf(Vehicle.state().pitch - previousPitch) >= TILT_DELTA_DEG ||
@@ -98,6 +100,9 @@ void SensorManager::update()
     sampled = true;
     Vehicle.state().tamperDetected = Vehicle.alarmIsActive();
 
+    previousX = x;
+    previousY = y;
+    previousZ = z;
     previousMagnitude = magnitude;
     previousPitch = Vehicle.state().pitch;
     previousRoll = Vehicle.state().roll;

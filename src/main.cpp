@@ -12,7 +12,6 @@
 void setup()
 {
     Relays.begin(); // First application action: preload inactive outputs.
-    Serial.begin(115200);
     Log.begin();
 
     delay(1000);
@@ -20,7 +19,7 @@ void setup()
     Log.info("");
     Log.info("==========================================");
     Log.info("        L200 NEXUS ACP");
-    Log.info("        L200 Nexus ACP V2.3");
+    Log.info("        L200 Nexus ACP V2.4");
     Log.info("==========================================");
     Log.print("Firmware : ");
     Log.info(FW_VERSION);

@@ -29,6 +29,15 @@ void VehicleState::reset()
 
     motionDetected = false;
 
+    accelX = 0.0f;
+    accelY = 0.0f;
+    accelZ = 0.0f;
+    pitch = 0.0f;
+    roll = 0.0f;
+    tiltDetected = false;
+    tamperDetected = false;
+    sensorMode = 0;
+
     // Reset diagnostics to base values
     diagnostics.bootCount = 0;
     diagnostics.uptimeMs = 0;

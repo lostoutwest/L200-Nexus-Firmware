@@ -115,9 +115,22 @@ void RGBManager::handleAnimation()
             break;
     }
 
-    // Restore default brightness if modified by specific scenes
-    if (currentScene != RGBScene::IDLE && currentScene != RGBScene::IGNITION) {
-        FastLED.setBrightness(currentBrightness);
+    // Restore default brightness only for scenes that do not modulate it themselves.
+    switch (currentScene)
+    {
+        case RGBScene::OFF:
+        case RGBScene::BOOT:
+        case RGBScene::BLE_CONNECTED:
+        case RGBScene::UNLOCKING:
+        case RGBScene::LOCKING:
+        case RGBScene::STARTING:
+        case RGBScene::ALARM:
+        case RGBScene::OTA:
+        case RGBScene::FAULT:
+            FastLED.setBrightness(currentBrightness);
+            break;
+        default:
+            break;
     }
 }
 

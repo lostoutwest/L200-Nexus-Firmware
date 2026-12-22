@@ -39,6 +39,9 @@ private:
     bool sensorAvailable = false;
     uint8_t sensorAddress = 0x1C;
     SensorMode currentMode = SensorMode::LOCKED;
+    float previousX = 0.0f;
+    float previousY = 0.0f;
+    float previousZ = 1.0f;
     float previousMagnitude = 1.0f;
     float previousPitch = 0.0f;
     float previousRoll = 0.0f;
