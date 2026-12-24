@@ -36,11 +36,13 @@ jobs:
           /tmp/tilt-test
           c++ -std=c++11 -I test/native test/native/cabin_test.cpp src/CabinProbe.cpp -o /tmp/cabin-test
           /tmp/cabin-test
+          c++ -std=c++11 -I test/native test/native/oil_pressure_test.cpp src/OilPressure.cpp -o /tmp/oil-test
+          /tmp/oil-test
       - run: pio run
       - run: python tools/package_firmware.py
       - uses: actions/upload-artifact@v4
         with:
-          name: L200-NodeMCU-2.4.0-rc3
+          name: L200-NodeMCU-2.4.0-rc4
           path: dist/*
           if-no-files-found: error
           retention-days: 30

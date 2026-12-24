@@ -8,6 +8,7 @@
 #include "../include/SensorManager.h"
 #include "../include/Config.h"
 #include "../include/CabinProbe.h"
+#include "../include/OilPressure.h"
 #include "../include/SecurityManager.h"
 
 VehicleController Vehicle;
@@ -136,6 +137,10 @@ String VehicleController::json()
     doc["cabinTemperatureValid"] = Cabin.valid();
     if (Cabin.valid()) doc["cabinTemperature"] = Cabin.celsius();
     else doc["cabinTemperature"] = nullptr;
+    const bool oilValid = OilPressure.valid();
+    doc["oilPressureValid"] = oilValid;
+    if (oilValid) doc["oilPressure"] = OilPressure.psi();
+    else doc["oilPressure"] = nullptr;
     doc["battery"] = nullptr;
     doc["coolant"] = nullptr;
     doc["battery_valid"] = false;

@@ -22,7 +22,7 @@ Framework : PlatformIO
 //
 
 #define FW_NAME            "L200 NEXUS ACP"
-#define FW_VERSION         "2.4.0-rc3"
+#define FW_VERSION         "2.4.0-rc4"
 #define HW_REVISION        "Rev A"
 
 #define DEVICE_NAME        "L200-NEXUS"

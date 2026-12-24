@@ -1,0 +1,9 @@
+# Oil-pressure telemetry (2.4.0-rc4)
+
+NodeMCU-32S only. Bench-test the known 0–150 PSI, 0.5–4.5 V, three-wire sender on a regulated 5 V supply. Confirm its markings and wiring first; the expected red/black/green assignment is not universal. The ADS1115 uses 3.3 V VDD, GND shared with the sender, ADDR tied to GND (0x48), SDA GPIO25, SCL GPIO26, sharing the existing MMA8452Q bus. All I2C pull-ups must be to 3.3 V. The ADC is not tolerant of raw 5 V or vehicle battery voltage.
+
+Sender signal -> 10k 1% series -> A2; 15k 1% from A2 to GND; 100nF from A2 to GND. At 0 PSI expect 0.5 V at sender output and 0.30 V at A2; at 75 PSI 2.5 V and 1.50 V; at 150 PSI 4.5 V and 2.70 V. Input protection, proper automotive power supply, common ground and power sequencing are required for installation. Do not power the sender while the ADC is unpowered. Never use this experimental reading as the sole oil-pressure warning or protection; keep the original warning/gauge and verify against a calibrated mechanical/reference gauge before use in the vehicle.
+
+Firmware starts single-shot ADS1115 A2 conversions without waiting in the control loop; skips I/O during timed relay pulses and OTA. Open/short, out-of-range and stale data report `oilPressure: null, oilPressureValid: false` over BLE and HTTP. Valid values are in PSI. Existing app 1.3.10 already reads those fields; no APK rebuild required. No alarm, ignition or starter behaviour changes. Battery and coolant are still unavailable.
+
+Bench verification with all vehicle/relay loads disconnected: check the voltages with a multimeter; if the sender is at atmospheric pressure expect approximately 0 PSI. Disconnect the signal wire; the gauge should show unavailable, not zero. Compare readings against a calibrated pressure reference before relying on this in the vehicle. Do not start the engine solely to test this candidate.

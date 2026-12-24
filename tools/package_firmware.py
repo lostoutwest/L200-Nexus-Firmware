@@ -12,7 +12,7 @@ build = root / '.pio/build/nodemcu32s'
 framework = Path.home() / '.platformio/packages/framework-arduinoespressif32'
 output = root / 'dist'
 output.mkdir(exist_ok=True)
-version = '2.4.0-rc3'
+version = '2.4.0-rc4'
 name = f'L200-Nexus-NodeMCU-{version}'
 app = (build / 'firmware.bin').read_bytes()
 assert app[0] == 0xE9 and struct.unpack_from('<H', app, 12)[0] == 0, 'Wrong ESP32 image target'
@@ -30,6 +30,7 @@ manifest = {
     'protocol': 2, 'flash_bytes': 4194304, 'app_slot_bytes': 0x140000,
     'ota': True, 'horn_pin': -1, 'alarm_enabled': False,
     'cabin_probe': {'model': 'DS18B20', 'gpio': 23, 'power_v': 3.3, 'pullup_ohms': 4700},
+    'oil_pressure': {'adc': 'ADS1115', 'address': '0x48', 'channel': 'A2', 'range_psi': 150, 'divider': [10000, 15000]},
     'engine_signal_verified': False, 'remote_start_enabled': False,
     'toolchain': subprocess.check_output(['pio', '--version'], text=True).strip(),
     'images': {file: {'bytes': len(data), 'sha256': hashlib.sha256(data).hexdigest()} for file, data in files.items()},

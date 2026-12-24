@@ -4,6 +4,7 @@
 #include "../include/SecurityManager.h"
 #include "../include/CommandDispatcher.h"
 #include <ArduinoJson.h>
+#include <math.h>
 #include <freertos/FreeRTOS.h>
 #include <freertos/queue.h>
 
@@ -21,10 +22,16 @@ String bleStatusJson() {
     for (const char* key : {"locked", "ignition", "engine", "headlights",
             "battery_valid", "coolant_valid", "engine_valid", "cranking",
             "remote_start_enabled", "firmwareVersion", "mma8452qAvailable",
-            "pitch", "roll", "protocol", "nonce", "horn_available",
+            "protocol", "nonce", "horn_available",
             "alarm_available", "alarm_armed", "alarm_active",
-            "cabinTemperature", "cabinTemperatureValid"})
+            "cabinTemperatureValid", "oilPressureValid"})
         doc[key] = state[key];
+    // One decimal keeps the full status below 512 bytes even at
+    // extreme readings. HTTP retains the original precision.
+    for (const char* key : {"pitch", "roll", "cabinTemperature", "oilPressure"}) {
+        if (state[key].isNull()) doc[key] = nullptr;
+        else doc[key] = round(double(state[key].as<float>()) * 10.0) / 10.0;
+    }
     String out;
     serializeJson(doc, out);
     return out;
