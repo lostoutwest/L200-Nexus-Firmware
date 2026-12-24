@@ -4,6 +4,7 @@
 #include "../include/SecurityManager.h"
 #include "../include/CommandDispatcher.h"
 #include <ArduinoJson.h>
+#include <math.h>
 #include <freertos/FreeRTOS.h>
 #include <freertos/queue.h>
 
@@ -12,6 +13,30 @@ namespace {
 struct Packet { char body[257]; uint16_t connection; };
 QueueHandle_t commands = nullptr;
 uint32_t lastNotify = 0;
+String bleStatusJson() {
+    JsonDocument state;
+    deserializeJson(state, Vehicle.json());
+    JsonDocument doc;
+    // OTA metadata remains on HTTP /api/status. Keep this value under the
+    // Bluetooth 512-byte characteristic limit; command ACKs are separate.
+    for (const char* key : {"locked", "ignition", "engine", "headlights",
+            "battery_valid", "coolant_valid", "engine_valid", "cranking",
+            "remote_start_enabled", "firmwareVersion", "mma8452qAvailable",
+            "protocol", "nonce", "horn_available",
+            "alarm_available", "alarm_armed", "alarm_active",
+            "cabinTemperatureValid", "oilPressureValid"})
+        doc[key] = state[key];
+    // One decimal keeps the full status below 512 bytes even at
+    // extreme readings. HTTP retains the original precision.
+    for (const char* key : {"pitch", "roll", "cabinTemperature", "oilPressure"}) {
+        if (state[key].isNull()) doc[key] = nullptr;
+        else doc[key] = round(double(state[key].as<float>()) * 10.0) / 10.0;
+    }
+    String out;
+    serializeJson(doc, out);
+    return out;
+}
+
 class ServerCallbacks : public NimBLEServerCallbacks {
     void onDisconnect(NimBLEServer*, NimBLEConnInfo&, int) override {
         NimBLEDevice::getAdvertising()->start();
@@ -51,7 +76,7 @@ void BLEManager::begin() {
     commandChar->setCallbacks(new CommandCallbacks());
     statusChar = service->createCharacteristic(NimBLEUUID(STATUS_UUID),
         NIMBLE_PROPERTY::READ | NIMBLE_PROPERTY::READ_ENC | NIMBLE_PROPERTY::READ_AUTHEN | NIMBLE_PROPERTY::NOTIFY);
-    statusChar->setValue(Vehicle.json().c_str());
+    statusChar->setValue(bleStatusJson().c_str());
     if (!server->start()) return;
     auto* advertising = NimBLEDevice::getAdvertising();
     advertising->addServiceUUID(NimBLEUUID(SERVICE_UUID));
@@ -71,7 +96,10 @@ void BLEManager::update() {
                              Security.verify(String(packet.body), command);
         bool accepted = authenticated && dispatchCommand(command);
         JsonDocument doc;
-        deserializeJson(doc, Vehicle.json());
+        JsonDocument state;
+        deserializeJson(state, Vehicle.json());
+        for (const char* key : {"nonce", "cranking", "ignition", "engine", "tiltCalibrationStatus"})
+            doc[key] = state[key];
         doc["ok"] = accepted;
         doc["command"] = command;
         JsonDocument request;
@@ -88,6 +116,6 @@ void BLEManager::update() {
 bool BLEManager::connected() const { return Vehicle.bleConnected(); }
 void BLEManager::notifyStatus() {
     if (!statusChar) return;
-    statusChar->setValue(Vehicle.json().c_str());
+    statusChar->setValue(bleStatusJson().c_str());
     statusChar->notify();
 }

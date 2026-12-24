@@ -1,5 +1,6 @@
 #include "../include/SecurityManager.h"
 #include <Preferences.h>
+#include "../include/OTAManager.h"
 #include <ArduinoJson.h>
 #include <esp_system.h>
 #include <bootloader_random.h>
@@ -53,6 +54,10 @@ void SecurityManager::update() {
                 Serial.println("Command key (hex): " + keyHex);
                 Serial.println("BLE passkey: " + String(pairingPasskey));
             }
+            if (serialLine == "ENABLE_OTA_BENCH_LOADS_DISCONNECTED" && configured) {
+                OTA.enableBenchWindow();
+                Serial.println("OTA bench window requested for 5 minutes. Loads must remain disconnected.");
+            }
             serialLine = "";
         } else if (c != '\r') {
             if (serialLine.length() < 40) serialLine += c;
@@ -71,15 +76,35 @@ bool SecurityManager::verify(const String& envelope, String& command) {
     if (nonce != challenge || !isHex(mac, 64) || command.length() == 0 || command.length() > 24) return false;
     for (size_t i = 0; i < command.length(); ++i)
         if (!((command[i] >= 'A' && command[i] <= 'Z') || command[i] == '_')) return false;
+    if (!validMac("L200-CMD-V2\n" + nonce + "\n" + command, mac)) return false;
+    rotateNonce(); // Consume before dispatch, including rejected commands; shared across BLE and HTTP.
+    return true;
+}
+
+bool SecurityManager::validMac(const String& payload, const String& mac) const {
+    if (!configured || !isHex(mac, 64)) return false;
     uint8_t key[32], expected[32];
     for (size_t i = 0; i < 32; ++i) key[i] = strtoul(keyHex.substring(2*i, 2*i+2).c_str(), nullptr, 16);
-    String payload = "L200-CMD-V2\n" + nonce + "\n" + command;
     if (mbedtls_md_hmac(mbedtls_md_info_from_type(MBEDTLS_MD_SHA256), key, sizeof(key),
-                       reinterpret_cast<const uint8_t*>(payload.c_str()), payload.length(), expected) != 0) return false;
+        reinterpret_cast<const uint8_t*>(payload.c_str()), payload.length(), expected) != 0) return false;
     uint8_t difference = 0;
     for (size_t i = 0; i < 32; ++i)
         difference |= expected[i] ^ uint8_t(strtoul(mac.substring(2*i, 2*i+2).c_str(), nullptr, 16));
-    if (difference) return false;
-    rotateNonce(); // Consume before dispatch, including rejected commands; shared across BLE and HTTP.
+    return difference == 0;
+}
+bool SecurityManager::verifyOta(const String& envelope, size_t& size, String& digest) {
+    if (!configured || envelope.length() > 512) return false;
+    JsonDocument doc;
+    if (deserializeJson(doc, envelope)) return false;
+    if (!doc["nonce"].is<String>() || !doc["sha256"].is<String>() ||
+        !doc["target"].is<String>() || !doc["mac"].is<String>() || !doc["size"].is<uint32_t>()) return false;
+    String nonce = doc["nonce"].as<String>();
+    digest = doc["sha256"].as<String>();
+    size = doc["size"].as<uint32_t>();
+    if (nonce != challenge || doc["target"].as<String>() != "nodemcu32s" ||
+        !isHex(digest, 64) || size < 24 || size > OTA.capacity()) return false;
+    String payload = "L200-OTA-V1\n" + nonce + "\nnodemcu32s\n" + String(size) + "\n" + digest;
+    if (!validMac(payload, doc["mac"].as<String>())) return false;
+    rotateNonce();
     return true;
 }

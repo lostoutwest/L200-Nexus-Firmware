@@ -1,4 +1,5 @@
 #include <Arduino.h>
+#include "../include/Config.h"
 #include "../include/SystemManager.h"
 #include "../include/RelayManager.h"
 #include "../include/Logger.h"
@@ -10,6 +11,8 @@
 #include "../include/OTAManager.h"
 #include "../include/SecurityManager.h"
 #include "../include/SensorManager.h"
+#include "../include/CabinProbe.h"
+#include "../include/OilPressure.h"
 
 SystemManager System;
 
@@ -27,6 +30,8 @@ void SystemManager::begin()
     Vehicle.begin();
 
     Sensors.begin();
+    Cabin.begin(PIN_CABIN_TEMPERATURE);
+    OilPressure.begin();
 
     Security.begin();
     BLE.begin();
@@ -53,4 +58,8 @@ void SystemManager::update()
     Faults.update();
     OTA.update();
     Security.update();
+    const bool ioAllowed = !OTA.busy() && !Relays.lockPulseActive() &&
+        !Relays.unlockPulseActive() && !Relays.starterActive() && !Relays.hornActive();
+    Cabin.update(ioAllowed);
+    OilPressure.update(ioAllowed);
 }
